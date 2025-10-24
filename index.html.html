@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor Financeiro de Assinantes</title>
+    <style>
+        /* --- ESTILOS GERAIS --- */
+        :root {
+            --cor-primaria: #0078D4;
+            --cor-secundaria: #f4f4f4;
+            --cor-texto: #333;
+            --cor-borda: #ddd;
+            --cor-sombra: rgba(0, 0, 0, 0.08);
+            --cor-verde: #28a745;
+            --cor-amarelo: #ffc107;
+            --cor-vermelho: #dc3545;
+            --cor-branco: #ffffff;
+            --cor-whatsapp: #25D366;
+            --cor-editar: #17a2b8;
+            --cor-cinza: #6c757d;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: var(--cor-secundaria);
+            color: var(--cor-texto);
+            line-height: 1.5;
+        }
+
+        /* --- CONTAINER PRINCIPAL --- */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: var(--cor-branco);
+            border-radius: 8px;
+            box-shadow: 0 4px 12px var(--cor-sombra);
+            padding: 24px;
+        }
+
+        h1, h2 {
+            color: var(--cor-primaria);
+            border-bottom: 2px solid var(--cor-secundaria);
+            padding-bottom: 10px;
+            margin-top: 0;
+        }
+        h2 { font-size: 20px; margin-top: 20px; }
+
+        /* --- DASHBOARDS --- */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .dash-card {
+            background: #fdfdfd;
+            border: 1px solid var(--cor-borda);
+            border-left-width: 5px;
+            border-radius: 6px;
+            padding: 15px;
+        }
+        .dash-card h3 {
+            margin: 0;
+            font-size: 14px;
+            color: #555;
+            text-transform: uppercase;
+        }
+        .dash-card .count, .dash-card .amount {
+            font-size: 28px;
+            font-weight: 700;
+            margin-top: 5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        /* Cores dos Cards de Gestão */
+        #card-total { border-left-color: var(--cor-primaria); }
+        #card-active { border-left-color: var(--cor-verde); }
+        #card-due-soon { border-left-color: var(--cor-amarelo); }
+        #card-overdue { border-left-color: var(--cor-vermelho); }
+        
+        /* Cores dos Cards Financeiros */
+        #card-receita-mes { border-left-color: var(--cor-verde); }
+        #card-receita-prevista { border-left-color: var(--cor-primaria); }
+        #card-total-atrasado { border-left-color: var(--cor-vermelho); }
+        
+
+        /* --- CONTROLES (BUSCA E BOTÃO) --- */
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .controls-left, .controls-right {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        #search-input {
+            padding: 10px 15px;
+            border: 1px solid var(--cor-borda);
+            border-radius: 6px;
+            font-size: 16px;
+            width: 300px;
+            max-width: 100%;
+        }
+
+        .btn, button, label[for="import-file"] {
+            padding: 10px 18px;
+            font-size: 16px;
+            font-weight: 600;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            display: inline-block;
+            text-align: center;
+        }
+
+        .btn-primary { background-color: var(--cor-primaria); color: var(--cor-branco); }
+        .btn-primary:hover { background-color: #005a9e; }
+        
+        .btn-secondary { background-color: var(--cor-cinza); color: var(--cor-branco); }
+        .btn-secondary:hover { background-color: #5a6268; }
+
+        /* --- TABELA DE DADOS --- */
+        .table-wrapper { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th, td { padding: 12px 15px; border-bottom: 1px solid var(--cor-borda); vertical-align: middle; }
+        thead th { background-color: #f9f9f9; color: #555; text-transform: uppercase; font-size: 12px; letter-spacing: 0.5px; cursor: pointer; white-space: nowrap; }
+        thead th:hover { background-color: #f0f0f0; }
+        tbody tr:hover { background-color: #f5f5f5; }
+        .note-icon { font-size: 14px; cursor: help; margin-left: 5px; opacity: 0.7; }
+        td:last-child { width: 1%; white-space: nowrap; } /* Evita quebra de linha nos botões */
+
+        /* --- STATUS (BADGES) --- */
+        .status { padding: 5px 10px; border-radius: 15px; font-weight: 600; font-size: 12px; color: var(--cor-branco); white-space: nowrap; }
+        .status-paid { background-color: var(--cor-verde); }
+        .status-due-soon { background-color: var(--cor-amarelo); color: #333; }
+        .status-overdue { background-color: var(--cor-vermelho); }
+
+        /* --- BOTÕES DE AÇÃO NA TABELA --- */
+        .action-buttons { display: flex; gap: 5px; flex-wrap: nowrap; }
+        .action-buttons button { padding: 6px 10px; font-size: 12px; white-space: nowrap; }
+        .btn-edit { background-color: var(--cor-editar); color: var(--cor-branco); }
+        .btn-edit:hover { background-color: #138496; }
+        .btn-whatsapp { background-color: var(--cor-whatsapp); color: var(--cor-branco); }
+        .btn-whatsapp:hover { background-color: #1ebe57; }
+        .btn-paid { background-color: var(--cor-verde); color: var(--cor-branco); }
+        .btn-paid:hover { background-color: #218838; }
+        .btn-delete { background-color: var(--cor-vermelho); color: var(--cor-branco); }
+        .btn-delete:hover { background-color: #c82333; }
+
+        /* --- MODAL (JANELA) PARA ADICIONAR --- */
+        dialog { border: 1px solid var(--cor-borda); border-radius: 8px; box-shadow: 0 5px 15px var(--cor-sombra); padding: 20px; width: 450px; max-width: 90%; }
+        dialog::backdrop { background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(2px); }
+        dialog h2 { margin-top: 0; color: var(--cor-primaria); }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: 600; }
+        .form-group input, .form-group textarea { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid var(--cor-borda); border-radius: 4px; font-family: inherit; }
+        .form-group textarea { resize: vertical; min-height: 80px; }
+        .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+        
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Gestor Financeiro de Assinantes</h1>
+
+        <h2>Dashboard Financeiro</h2>
+        <div class="dashboard-grid">
+            <div class="dash-card" id="card-receita-mes">
+                <h3>Receita do Mês</h3>
+                <div class="amount" id="receita-mes-amount">R$ 0,00</div>
+            </div>
+            <div class="dash-card" id="card-receita-prevista">
+                <h3>Receita Prevista (Mês)</h3>
+                <div class="amount" id="receita-prevista-amount">R$ 0,00</div>
+            </div>
+            <div class="dash-card" id="card-total-atrasado">
+                <h3>Total Atrasado (R$)</h3>
+                <div class="amount"id="total-atrasado-amount">R$ 0,00</div>
+            </div>
+        </div>
+        
+        <h2>Dashboard de Gestão</h2>
+        <div class="dashboard-grid">
+            <div class="dash-card" id="card-total">
+                <h3>Total de Assinantes</h3>
+                <div class="count" id="total-count">0</div>
+            </div>
+            <div class="dash-card" id="card-active">
+                <h3>Ativos</h3>
+                <div class="count" id="active-count">0</div>
+            </div>
+            <div class="dash-card" id="card-due-soon">
+                <h3>Vencendo (7d)</h3>
+                <div class="count" id="due-soon-count">0</div>
+            </div>
+            <div class="dash-card" id="card-overdue">
+                <h3>Atrasados</h3>
+                <div class="count" id="overdue-count">0</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="controls-left">
+                <input type="search" id="search-input" placeholder="Buscar por email, número, notas...">
+            </div>
+            <div class="controls-right">
+                <button id="export-btn" class="btn btn-secondary">Exportar Backup</button>
+                <label for="import-file" class="btn btn-secondary">Importar Backup</label>
+                <input type="file" id="import-file" accept=".json" style="display: none;">
+                <button id="add-new-btn" class="btn btn-primary">Adicionar Assinante</button>
+            </div>
+        </div>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th data-sort="email">Email</th>
+                        <th data-sort="number">Número</th>
+                        <th data-sort="value">Valor (R$)</th> <th data-sort="paymentDate">Último Pagamento</th>
+                        <th data-sort="dueDate">Próx. Vencimento</th>
+                        <th data-sort="status">Status</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="subscribers-tbody">
+                    </tbody>
+            </table>
+        </div>
+    </div>
+
+    <dialog id="add-edit-dialog">
+        <form id="add-edit-form">
+            <h2 id="dialog-title">Adicionar Novo Assinante</h2>
+            <input type="hidden" id="edit-id">
+            
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="number">Número (com DDD, ex: 11987654321)</label>
+                <input type="tel" id="number" placeholder="ex: 11987654321" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="value">Valor da Mensalidade (R$)</label>
+                <input type="number" id="value" step="0.01" min="0" placeholder="ex: 50.00" required>
+            </div>
+
+            <div class="form-group">
+                <label for="paymentDate">Data do Último Pagamento</label>
+                <input type="date" id="paymentDate" required>
+            </div>
+
+            <div class="form-group">
+                <label for="notes">Notas (ex: "Prometeu pagar dia 10")</label>
+                <textarea id="notes"></textarea>
+            </div>
+            
+            <div class="dialog-actions">
+                <button type="button" id="cancel-btn" class="btn btn-secondary">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Salvar</button>
+            </div>
+        </form>
+    </dialog>
+
+
+    <script>
+        // --- INÍCIO DO JAVASCRIPT ---
+
+        // Referências aos elementos do HTML
+        const tableBody = document.getElementById('subscribers-tbody');
+        const searchInput = document.getElementById('search-input');
+        const addNewBtn = document.getElementById('add-new-btn');
+        const dialog = document.getElementById('add-edit-dialog');
+        const dialogTitle = document.getElementById('dialog-title');
+        const form = document.getElementById('add-edit-form');
+        const cancelBtn = document.getElementById('cancel-btn');
+        const tableHeader = document.querySelector('thead');
+        
+        // Campos do formulário
+        const editIdField = document.getElementById('edit-id');
+        const emailField = document.getElementById('email');
+        const numberField = document.getElementById('number');
+        const valueField = document.getElementById('value'); // [NOVO]
+        const paymentDateField = document.getElementById('paymentDate');
+        const notesField = document.getElementById('notes');
+        
+        // Botões de Backup
+        const exportBtn = document.getElementById('export-btn');
+        const importBtn = document.getElementById('import-file');
+
+        // Elementos do Dashboard de Gestão
+        const totalCountEl = document.getElementById('total-count');
+        const activeCountEl = document.getElementById('active-count');
+        const dueSoonCountEl = document.getElementById('due-soon-count');
+        const overdueCountEl = document.getElementById('overdue-count');
+        
+        // [NOVO] Elementos do Dashboard Financeiro
+        const receitaMesEl = document.getElementById('receita-mes-amount');
+        const receitaPrevistaEl = document.getElementById('receita-prevista-amount');
+        const totalAtrasadoEl = document.getElementById('total-atrasado-amount');
+
+        // Nosso "Banco de Dados" local
+        let subscribers = [];
+        let sortColumn = 'status';
+        let sortDirection = 'asc';
+        
+        // Dados iniciais (com valor)
+        const defaultData = [
+            { id: self.crypto.randomUUID(), email: "hugoinhapi2011@gmail.com", number: "21986140986", paymentDate: "2025-10-01", notes: "", value: 50.00 },
+            { id: self.crypto.randomUUID(), email: "Joaopxg11@outlook.com", number: "11984285375", paymentDate: "2025-10-14", notes: "", value: 75.50 },
+            { id: self.crypto.randomUUID(), email: "goldcred7@gmail.com", number: "6198311383", paymentDate: "2025-10-15", notes: "", value: 50.00 },
+            { id: self.crypto.randomUUID(), email: "Joaopaulo244sp@gmail.com", number: "16988297644", paymentDate: "2025-10-07", notes: "", value: 100.00 },
+            { id: self.crypto.randomUUID(), email: "Servicosjurista@gmail.com", number: "11942698746", paymentDate: "2025-10-17", notes: "Cliente VIP", value: 150.00 },
+            { id: self.crypto.randomUUID(), email: "thurff31@gmail.com", number: "11960612605", paymentDate: "2025-10-21", notes: "", value: 50.00 }
+            //...
+        ];
+
+        /* --- FUNÇÕES PRINCIPAIS --- */
+
+        function saveData() {
+            localStorage.setItem('subscribersData', JSON.stringify(subscribers));
+        }
+
+        function loadData() {
+            const savedData = localStorage.getItem('subscribersData');
+            if (savedData) {
+                let parsedData = JSON.parse(savedData);
+                // [NOVO] Garante que dados antigos tenham os campos 'notes' e 'value'
+                subscribers = parsedData.map(sub => ({
+                    notes: '', // Valor padrão
+                    value: 0.00, // Valor padrão
+                    ...sub // Sobrescreve com dados salvos
+                }));
+            } else {
+                subscribers = defaultData;
+            }
+        }
+
+        // [NOVO] Função para formatar moeda
+        function formatCurrency(value) {
+            if (typeof value !== 'number') {
+                value = 0;
+            }
+            return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function formatDate(dateStr) {
+            if (!dateStr) return 'N/A';
+            const date = new Date(dateStr + 'T00:00:00');
+            return date.toLocaleDateString('pt-BR');
+        }
+
+        function getTodayISO() {
+             const today = new Date();
+             return today.toISOString().split('T')[0];
+        }
+
+        function getSubscriptionStatus(paymentDateStr) {
+            if (!paymentDateStr) return { statusText: 'Pendente', statusClass: 'status-overdue', dueDate: null, daysLeft: -Infinity };
+
+            const paymentDate = new Date(paymentDateStr + 'T00:00:00');
+            const dueDate = new Date(paymentDate);
+            dueDate.setDate(dueDate.getDate() + 30);
+
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const timeDiff = dueDate.getTime() - today.getTime();
+            const daysLeft = Math.ceil(timeDiff / (1000 * 60 * 60 * 24));
+
+            let statusText, statusClass;
+
+            if (daysLeft < 0) {
+                statusText = `Atrasado ${Math.abs(daysLeft)}d`;
+                statusClass = 'status-overdue';
+            } else if (daysLeft <= 7) {
+                statusText = `Vence em ${daysLeft}d`;
+                statusClass = 'status-due-soon';
+            } else {
+                statusText = `Pago (Vence em ${daysLeft}d)`;
+                statusClass = 'status-paid';
+            }
+
+            return { statusText, statusClass, dueDate: dueDate.toISOString().split('T')[0], daysLeft };
+        }
+
+        /* --- RENDERIZAÇÃO --- */
+
+        function renderApp() {
+            const filter = searchInput.value.toLowerCase();
+            
+            const processedData = subscribers.map(sub => {
+                const statusInfo = getSubscriptionStatus(sub.paymentDate);
+                return { 
+                    ...sub, 
+                    ...statusInfo,
+                    value: parseFloat(sub.value) || 0 // Garante que é número
+                };
+            });
+
+            renderDashboards(processedData);
+
+            // Ordena os dados
+            processedData.sort((a, b) => {
+                let valA, valB;
+                if (sortColumn === 'status') valA = a.daysLeft, valB = b.daysLeft;
+                else if (sortColumn === 'value') valA = a.value, valB = b.value;
+                else if (sortColumn === 'paymentDate' || sortColumn === 'dueDate') {
+                    valA = new Date(a[sortColumn] || 0);
+                    valB = new Date(b[sortColumn] || 0);
+                } else {
+                    valA = (a[sortColumn] || '').toLowerCase();
+                    valB = (b[sortColumn] || '').toLowerCase();
+                }
+
+                if (valA < valB) return sortDirection === 'asc' ? -1 : 1;
+                if (valA > valB) return sortDirection === 'asc' ? 1 : -1;
+                return 0;
+            });
+
+            const filteredData = processedData.filter(sub => {
+                return (sub.email || '').toLowerCase().includes(filter) || 
+                       (sub.number || '').toLowerCase().includes(filter) ||
+                       (sub.notes || '').toLowerCase().includes(filter);
+            });
+
+            renderTable(filteredData);
+        }
+        
+        // [ATUALIZADO] Renderiza AMBOS os Dashboards
+        function renderDashboards(data) {
+            let active = 0;
+            let dueSoon = 0;
+            let overdue = 0;
+            
+            let receitaMes = 0;
+            let receitaPrevista = 0;
+            let totalAtrasado = 0;
+            
+            const today = new Date();
+            const currentMonth = today.getMonth();
+            const currentYear = today.getFullYear();
+
+            data.forEach(sub => {
+                // Lógica de Gestão (Contagem)
+                if (sub.daysLeft < 0) {
+                    overdue++;
+                } else if (sub.daysLeft <= 7) {
+                    dueSoon++;
+                    active++;
+                } else if (sub.daysLeft > 7) {
+                    active++;
+                }
+                
+                // Lógica Financeira (Soma)
+                if (sub.paymentDate) {
+                    const paymentDate = new Date(sub.paymentDate + 'T00:00:00');
+                    if(paymentDate.getMonth() === currentMonth && paymentDate.getFullYear() === currentYear) {
+                        receitaMes += sub.value;
+                    }
+                }
+                
+                if (sub.dueDate) {
+                    const dueDate = new Date(sub.dueDate + 'T00:00:00');
+                    if(dueDate.getMonth() === currentMonth && dueDate.getFullYear() === currentYear) {
+                        receitaPrevista += sub.value;
+                    }
+                }
+
+                if (sub.daysLeft < 0) {
+                    totalAtrasado += sub.value;
+                }
+            });
+
+            // Atualiza Dashboard de Gestão
+            totalCountEl.textContent = data.length;
+            activeCountEl.textContent = active;
+            dueSoonCountEl.textContent = dueSoon;
+            overdueCountEl.textContent = overdue;
+            
+            // Atualiza Dashboard Financeiro
+            receitaMesEl.textContent = formatCurrency(receitaMes);
+            receitaPrevistaEl.textContent = formatCurrency(receitaPrevista);
+            totalAtrasadoEl.textContent = formatCurrency(totalAtrasado);
+        }
+
+        // Renderiza a Tabela
+        function renderTable(data) {
+            tableBody.innerHTML = ''; 
+            
+            if (data.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="7" style="text-align:center;">Nenhum assinante encontrado.</td></tr>';
+                return;
+            }
+
+            data.forEach(sub => {
+                const tr = document.createElement('tr');
+                const noteIcon = sub.notes ? `<span class="note-icon" title="${sub.notes}">📝</span>` : '';
+                
+                tr.innerHTML = `
+                    <td>${sub.email} ${noteIcon}</td>
+                    <td>${sub.number}</td>
+                    <td>${formatCurrency(sub.value)}</td> <td>${formatDate(sub.paymentDate)}</td>
+                    <td>${formatDate(sub.dueDate)}</td>
+                    <td><span class="status ${sub.statusClass}">${sub.statusText}</span></td>
+                    <td class="action-buttons">
+                        <button class="btn btn-edit" data-id="${sub.id}">Editar</button>
+                        <button class="btn btn-whatsapp" data-id="${sub.id}">WhatsApp</button>
+                        <button class="btn btn-paid" data-id="${sub.id}">Paguei Hoje</button>
+                        <button class="btn btn-delete" data-id="${sub.id}">Excluir</button>
+                    </td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        /* --- FUNÇÕES DE AÇÃO --- */
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            
+            const subData = {
+                id: editIdField.value || self.crypto.randomUUID(),
+                email: emailField.value,
+                number: numberField.value,
+                value: parseFloat(valueField.value) || 0, // [NOVO] Salva o valor
+                paymentDate: paymentDateField.value,
+                notes: notesField.value
+            };
+
+            const existingIndex = subscribers.findIndex(s => s.id === subData.id);
+
+            if (existingIndex > -1) {
+                subscribers[existingIndex] = subData;
+            } else {
+                subscribers.push(subData);
+            }
+
+            saveData();
+            renderApp();
+            dialog.close();
+            form.reset();
+        }
+        
+        function openEditModal(id) {
+            const sub = subscribers.find(s => s.id === id);
+            if (!sub) return;
+            
+            dialogTitle.textContent = 'Editar Assinante';
+            editIdField.value = sub.id;
+            emailField.value = sub.email;
+            numberField.value = sub.number;
+            valueField.value = sub.value || 0.00; // [NOVO]
+            paymentDateField.value = sub.paymentDate;
+            notesField.value = sub.notes || '';
+            
+            dialog.showModal();
+        }
+        
+        function sendWhatsAppMessage(id) {
+            const sub = subscribers.find(s => s.id === id);
+            if (!sub) return;
+
+            const statusInfo = getSubscriptionStatus(sub.paymentDate);
+            const phone = sub.number.replace(/\D/g, ''); 
+            const valor = formatCurrency(sub.value);
+            let message = '';
+
+            if (statusInfo.daysLeft < 0) {
+                message = `Olá! Este é um lembrete sobre sua assinatura. 😊\n\nVerificamos que seu pagamento no valor de ${valor} está com ${Math.abs(statusInfo.daysLeft)} dias de atraso (venceu em ${formatDate(statusInfo.dueDate)}).\n\nPara regularizar, por favor responda esta mensagem.`;
+            } else if (statusInfo.daysLeft <= 7) {
+                message = `Olá! Este é um lembrete amigável sobre sua assinatura. 👋\n\nSeu pagamento de ${valor} está próximo do vencimento! Faltam apenas ${statusInfo.daysLeft} dias (vence em ${formatDate(statusInfo.dueDate)}).\n\nPara facilitar, você já pode... [Complete com sua info de pagamento]`;
+            } else {
+                message = `Olá! Passando apenas para confirmar que está tudo certo com sua assinatura de ${valor}. ✅\n\nSeu próximo vencimento é em ${formatDate(statusInfo.dueDate)}. Obrigado por ser nosso cliente!`;
+            }
+
+            const encodedMsg = encodeURIComponent(message);
+            const waLink = `https://wa.me/55${phone}?text=${encodedMsg}`;
+            
+            window.open(waLink, '_blank');
+        }
+
+        function handleTableClick(e) {
+            const target = e.target.closest('button');
+            if (!target) return;
+            
+            const id = target.dataset.id;
+            if (!id) return;
+
+            if (target.classList.contains('btn-edit')) { openEditModal(id); }
+            if (target.classList.contains('btn-whatsapp')) { sendWhatsAppMessage(id); }
+            
+            if (target.classList.contains('btn-delete')) {
+                if (confirm('Tem certeza que deseja excluir este assinante?')) {
+                    subscribers = subscribers.filter(sub => sub.id !== id);
+                    saveData();
+                    renderApp();
+                }
+            }
+
+            if (target.classList.contains('btn-paid')) {
+                const subIndex = subscribers.findIndex(sub => sub.id === id);
+                if (subIndex > -1) {
+                    subscribers[subIndex].paymentDate = getTodayISO();
+                    saveData();
+                    renderApp();
+                    alert(`Pagamento de ${formatCurrency(subscribers[subIndex].value)} registrado para hoje!`);
+                }
+            }
+        }
+
+        function handleSort(e) {
+            const newSortColumn = e.target.dataset.sort;
+            if (!newSortColumn) return;
+
+            if (sortColumn === newSortColumn) {
+                sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+            } else {
+                sortColumn = newSortColumn;
+                sortDirection = 'asc';
+            }
+            renderApp();
+        }
+        
+        /* --- FUNÇÕES DE BACKUP --- */
+        
+        function exportData() {
+            const dataStr = JSON.stringify(subscribers, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const date = new Date().toISOString().split('T')[0];
+            a.href = url;
+            a.download = `backup_assinantes_${date}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+        
+        function importData(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            if (file.type !== 'application/json') {
+                alert('Erro: Por favor, selecione um arquivo .json válido.');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                try {
+                    const importedData = JSON.parse(event.target.result);
+                    if (!Array.isArray(importedData)) {
+                        throw new Error('O arquivo não contém uma lista de assinantes.');
+                    }
+                    if (confirm('IMPORTANTE: Isso irá SOBRESCREVER todos os dados atuais. Deseja continuar?')) {
+                        subscribers = importedData.map(sub => ({
+                            id: sub.id || self.crypto.randomUUID(),
+                            email: sub.email || '',
+                            number: sub.number || '',
+                            value: parseFloat(sub.value) || 0.00,
+                            paymentDate: sub.paymentDate || '',
+                            notes: sub.notes || '',
+                            ...sub
+                        }));
+                        saveData();
+                        renderApp();
+                        alert('Backup importado com sucesso!');
+                    }
+                } catch (err) {
+                    alert('Erro ao ler o arquivo. O JSON parece estar inválido ou corrompido.\n' + err.message);
+                } finally {
+                    e.target.value = null;
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        /* --- EVENT LISTENERS (Ouvintes de Ação) --- */
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            renderApp();
+        });
+
+        searchInput.addEventListener('input', renderApp);
+        tableHeader.addEventListener('click', handleSort);
+        tableBody.addEventListener('click', handleTableClick);
+
+        addNewBtn.addEventListener('click', () => {
+            form.reset();
+            editIdField.value = '';
+            dialogTitle.textContent = 'Adicionar Novo Assinante';
+            dialog.showModal();
+        });
+
+        cancelBtn.addEventListener('click', () => {
+            dialog.close();
+        });
+
+        form.addEventListener('submit', handleFormSubmit);
+        
+        exportBtn.addEventListener('click', exportData);
+        importBtn.addEventListener('change', importData);
+
+        // --- FIM DO JAVASCRIPT ---
+    </script>
+</body>
+</html>
